@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------
 # Keil MDK-ARM build output & per-user files (regenerated on build)
 # ---------------------------------------------------------------------------
-MDK-ARM/testing_on_mihai_uart/
+MDK-ARM/light_controlled_fan/
 MDK-ARM/Objects/
 MDK-ARM/Listings/
 MDK-ARM/DebugConfig/
@@ -30,3 +30,4 @@ Thumbs.db
 *.swp
 *~
 .vscode/
+_captest2.txt

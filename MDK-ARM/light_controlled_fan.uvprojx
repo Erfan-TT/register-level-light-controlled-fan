@@ -7,7 +7,7 @@
 
   <Targets>
     <Target>
-      <TargetName>testing_on_mihai_uart</TargetName>
+      <TargetName>light_controlled_fan</TargetName>
       <ToolsetNumber>0x4</ToolsetNumber>
       <ToolsetName>ARM-ADS</ToolsetName>
       <pArmCC>6240000::V6.24::ARMCLANG</pArmCC>
@@ -49,8 +49,8 @@
             <NotGenerated>0</NotGenerated>
             <InvalidFlash>1</InvalidFlash>
           </TargetStatus>
-          <OutputDirectory>testing_on_mihai_uart\</OutputDirectory>
-          <OutputName>testing_on_mihai_uart</OutputName>
+          <OutputDirectory>light_controlled_fan\</OutputDirectory>
+          <OutputName>light_controlled_fan</OutputName>
           <CreateExecutable>1</CreateExecutable>
           <CreateLib>0</CreateLib>
           <CreateHexFile>1</CreateHexFile>
@@ -555,7 +555,7 @@
       <component Cclass="CMSIS" Cgroup="CORE" Cvendor="ARM" Cversion="6.1.1" condition="ARMv6_7_8-M Device" ymlID="CMSIS:CORE">
         <package name="CMSIS" schemaVersion="1.7.40" url="https://www.keil.com/pack/" vendor="ARM" version="6.2.0"/>
         <targetInfos>
-          <targetInfo name="testing_on_mihai_uart"/>
+          <targetInfo name="light_controlled_fan"/>
         </targetInfos>
       </component>
     </components>
@@ -565,7 +565,7 @@
   <LayerInfo>
     <Layers>
       <Layer>
-        <LayName>testing_on_mihai_uart</LayName>
+        <LayName>light_controlled_fan</LayName>
         <LayPrjMark>1</LayPrjMark>
       </Layer>
     </Layers>
