@@ -9,9 +9,12 @@
 
 An automatic light-controlled DC fan with data logging, built **entirely at register level** — no HAL. A photoresistor is digitized by an external 16-bit ADC, the reading drives a PWM motor stage through an H-bridge, every sample is logged to external flash, and an FPGA plus a PC terminal act as command interfaces. Every STM32 peripheral (clock, GPIO, USART, SPI, I²C, timers) is configured directly through its registers using only CMSIS device definitions.
 
-<!-- A short demo GIF of the fan responding to light goes here — biggest boost for the repo -->
 <p align="center">
-  <img src="docs/images/prototype.jpg" alt="Assembled prototype" width="480">
+  <img src="docs/images/demo.gif" alt="Fan responding to light" width="300"><br>
+  <em>The fan speed automatically tracks the ambient light.</em>
+</p>
+<p align="center">
+  <img src="docs/images/prototype.jpg" alt="Assembled prototype" width="460">
 </p>
 
 ---
