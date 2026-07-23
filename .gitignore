@@ -1,0 +1,32 @@
+# ---------------------------------------------------------------------------
+# Keil MDK-ARM build output & per-user files (regenerated on build)
+# ---------------------------------------------------------------------------
+MDK-ARM/testing_on_mihai_uart/
+MDK-ARM/Objects/
+MDK-ARM/Listings/
+MDK-ARM/DebugConfig/
+MDK-ARM/*.uvoptx
+MDK-ARM/*.uvguix.*
+MDK-ARM/*.bak
+MDK-ARM/JLinkLog.txt
+*.o
+*.d
+*.crf
+*.lst
+*.axf
+*.hex
+*.bin
+*.map
+*.htm
+
+# CubeMX internal cache (the .ioc is kept)
+.mxproject
+
+# ---------------------------------------------------------------------------
+# OS / editor cruft
+# ---------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
