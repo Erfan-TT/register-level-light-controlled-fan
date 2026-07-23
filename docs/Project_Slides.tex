@@ -1,0 +1,301 @@
+\documentclass[11pt,aspectratio=169]{beamer}
+
+% ----------------------------------------------------------------------
+%  Project overview deck (interview / portfolio)
+%  Register-Level Light-Controlled Fan  --  STM32L4 + Cyclone IV FPGA
+% ----------------------------------------------------------------------
+
+\usetheme{Madrid}
+\usecolortheme{whale}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{caption}[numbered]
+\setbeamertemplate{frametitle continuation}{}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usepackage{url}
+\usetikzlibrary{arrows.meta,positioning}
+\graphicspath{{images/}}
+
+% ---- code style ----
+\definecolor{codebg}{RGB}{246,247,250}
+\definecolor{kw}{RGB}{20,60,150}
+\definecolor{cmt}{RGB}{20,120,50}
+\lstdefinestyle{c}{
+  language=C, basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{kw}\bfseries, commentstyle=\itshape\color{cmt},
+  backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{black!25},
+  breaklines=true, showstringspaces=false, tabsize=2, columns=fullflexible
+}
+\lstset{style=c}
+\newcommand{\key}[1]{\textcolor{kw}{\textbf{#1}}}
+
+\title[Light-Controlled Fan]{Register-Level Light-Controlled Fan}
+\subtitle{Bare-metal STM32L4 + FPGA \textbar{} sensing, PWM control, and data logging}
+\author[Erfan Taheri]{Erfan Taheri}
+\institute{Embedded Systems Project}
+\date{}
+\titlegraphic{\includegraphics[height=1.7cm]{logo}}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ======================================================================
+\begin{frame}{What I built}
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      \includegraphics[width=\linewidth]{prototype.jpg}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      An \key{automatic fan} whose speed follows the ambient light, with every sample \key{logged to flash}.
+      \vspace{0.5em}
+      \begin{itemize}
+        \item Photoresistor $\rightarrow$ 16-bit ADC $\rightarrow$ light-proportional \key{PWM} motor drive.
+        \item \key{Two command interfaces}: an FPGA (push-buttons) and a PC terminal.
+        \item Built \key{entirely at register level} -- no HAL; custom drivers for every peripheral.
+      \end{itemize}
+      \vspace{0.4em}
+      {\footnotesize STM32L412 \textbullet{} Cyclone IV FPGA \textbullet{} ADS1115 \textbullet{} W25Q32 flash \textbullet{} L293D}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ======================================================================
+\begin{frame}{System architecture}
+  \centering
+  \resizebox{0.96\textwidth}{!}{%
+  \begin{tikzpicture}[
+    block/.style={draw,rounded corners,minimum width=2.5cm,minimum height=0.9cm,align=center,fill=blue!6},
+    sensor/.style={draw,rounded corners,minimum width=2.6cm,minimum height=0.9cm,align=center,fill=green!8},
+    act/.style={draw,rounded corners,minimum width=2.6cm,minimum height=0.9cm,align=center,fill=orange!12},
+    mem/.style={draw,rounded corners,minimum width=2.6cm,minimum height=0.9cm,align=center,fill=purple!8},
+    arr/.style={-{Latex[length=2.4mm]},thick}]
+    \node[sensor] (ldr) at (-8.4,0) {Photoresistor\\divider};
+    \node[block]  (ads) at (-4.8,0) {ADS1115\\16-bit ADC};
+    \node[block,minimum width=3cm,minimum height=1.3cm] (mcu) at (-0.6,0) {STM32L412\\register-level};
+    \node[act]    (drv) at (3.6,1.0) {L293D + motor};
+    \node[mem]    (batt) at (7.0,1.0) {6\,V battery};
+    \node[mem]    (flash) at (3.6,-1.1) {W25Q32 flash};
+    \node[block]  (fpga) at (-4.8,-2.1) {FPGA (keys)};
+    \node[block]  (pc)   at (-0.6,-2.1) {PC terminal};
+    \draw[arr] (ldr)--node[above,font=\tiny]{analog}(ads);
+    \draw[arr] (ads)--node[above,font=\tiny]{\,I\textsuperscript{2}C 100k}(mcu);
+    \draw[arr] (mcu)--node[above,font=\tiny]{PWM 20k}(drv);
+    \draw[arr] (batt)--node[above,font=\tiny]{6\,V}(drv);
+    \draw[arr,<->] (mcu)--node[right,font=\tiny]{SPI 16M}(flash);
+    \draw[arr] (fpga)--node[below,font=\tiny]{UART 8E1}(mcu);
+    \draw[arr,<->] (pc)--node[right,font=\tiny]{UART}(mcu);
+  \end{tikzpicture}}
+  \vfill
+  {\footnotesize The 32\,MHz clock is the internal MSI oscillator \key{disciplined by a 32.768\,kHz crystal} -- crystal accuracy without a fast crystal.}
+\end{frame}
+
+% ======================================================================
+\begin{frame}[fragile]{Approach: bare-metal, register level}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      Every peripheral brought up directly from the reference manual -- clock, GPIO, USART, SPI, I\textsuperscript{2}C, timers:
+      \begin{itemize}\footnotesize
+        \item CMSIS only for device definitions; \key{no HAL}.
+        \item Typed status returns; short, deterministic ISRs.
+        \item Interrupts just buffer data; a super-loop does the work.
+      \end{itemize}
+      \vspace{0.3em}
+      {\footnotesize Chosen to \emph{understand and control} exactly what the hardware does.}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+\begin{lstlisting}
+// 20 kHz PWM on TIM1_CH1 (PA8)
+TIM1->PSC  = 15;  TIM1->ARR = 99;
+TIM1->CCMR1 = OC1M_1|OC1M_2|OC1PE; // PWM1
+TIM1->CCER |= CC1E;                // ch on
+TIM1->BDTR |= MOE;                 // adv out
+TIM1->EGR   = UG;
+TIM1->CR1  |= CEN;                 // start
+TIM1->CCR1  = duty;                // 0..99
+\end{lstlisting}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ======================================================================
+\begin{frame}{Sensing: a 16-bit $\Delta\Sigma$ ADC, and why I analysed it}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      The ADS1115 is a delta-sigma converter: a fast 1-bit modulator + noise shaping + a decimation filter yield a 16-bit code at 128\,SPS over I\textsuperscript{2}C.
+      \vspace{0.5em}
+      \begin{itemize}
+        \item Firmware \key{rescales 16-bit $\rightarrow$ 12-bit} (0.806\,mV step) to match the control logic.
+        \item So the useful step is $\sim$6.5$\times$ coarser than the native 125\,$\mu$V.
+        \item[$\Rightarrow$] Any ADC error below $\sim$0.8\,mV is \key{invisible} to the application.
+      \end{itemize}
+      \vspace{0.3em}
+      {\footnotesize I quantified how each datasheet error actually affects the light reading.}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{terminal_adc.png}\\[0.2em]
+      {\scriptsize Bright room vs.\ covered sensor: \texttt{ADC 3051} vs.\ \texttt{635} -- a $\sim$5$\times$ swing.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ======================================================================
+\begin{frame}{Error budget: source loading dominates}
+  \centering
+  \begin{tabular}{@{}lccl@{}}
+    \toprule
+    Error & Magnitude & 12-bit counts & Impact \\
+    \midrule
+    Quantization & 62.5\,$\mu$V & 0.08 & \textcolor{green!50!black}{negligible} \\
+    Noise & 125\,$\mu$V\textsubscript{RMS} & 0.16 & \textcolor{green!50!black}{negligible} \\
+    Offset & 187\,$\mu$V & 0.23 & \textcolor{orange!80!black}{small (dark)} \\
+    Gain error & up to 4.95\,mV & 6.1 & \textcolor{orange!80!black}{moderate} \\
+    \key{Loading (100\,k$\Omega$ divider)} & $\approx$10\,mV & $\approx$13 & \alert{dominant} \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \begin{columns}[c]
+    \begin{column}{0.62\textwidth}
+      \footnotesize
+      The ADC's $\sim$6\,M$\Omega$ switched-cap input loads the divider's source resistance $R_{TH}=R_{LDR}\!\parallel\!R_{fix}$:
+      \[ \left|\tfrac{E_{load}}{V}\right|\approx \frac{R_{TH}}{R_{ADC}} \]
+      Worst \key{in the dark} ($R_{TH}\!\to\!100$\,k$\Omega$, $\sim$1.7\%). Fix: smaller divider or an op-amp buffer.
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \footnotesize
+      \key{Takeaway:} after the rescale the ADC itself is not the limit -- the \emph{circuit around it} is. For threshold control the errors are smooth and repeatable, so it stays reliable.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ======================================================================
+\begin{frame}{Motor power stage -- and a debugging story}
+  \begin{columns}[T]
+    \begin{column}{0.54\textwidth}
+      The MCU can't drive a motor, so the PWM \key{enables an L293D} H-bridge on a \key{separate 6\,V supply} (dual-supply: logic vs.\ motor). ``D'' = internal flyback diodes for the inductive kick.
+      \vspace{0.5em}
+
+      \key{The bug:} motor spun with the enable wire \emph{removed}, but not when driven, and the chip got \alert{very hot}.
+      \begin{itemize}\footnotesize
+        \item A floating enable drifts high $\rightarrow$ chip stuck on.
+        \item The motor supply pin was mis-wired, so current forced its way through the chip's \key{internal diodes} $\rightarrow$ watts dissipated inside $\rightarrow$ heat.
+        \item Fix: route motor current through Vcc2 as intended.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \centering \footnotesize
+      \begin{tabular}{ccc|l}
+        \toprule
+        EN & IN1 & IN2 & Motor \\
+        \midrule
+        0 & x & x & coast \\
+        1 & 1 & 0 & forward \\
+        1 & 0 & 1 & reverse \\
+        1 & = & = & brake \\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.6em}
+
+      {\scriptsize PWM on \key{enable} = speed by duty cycle; inputs fixed for one direction (a fan).}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ======================================================================
+\begin{frame}{FPGA command interface (VHDL)}
+  A UART transmitter designed at RTL as a \key{control path + datapath}: four debounced buttons $\rightarrow$ priority encoder $\rightarrow$ an \key{8E1 frame} (start, 8 data, even parity, stop), shifted out to the STM32. A four-state FSM sequences load / count / shift; verified in \key{ModelSim} and on a \key{scope}.
+  \vfill
+  \centering
+  \includegraphics[height=3.2cm]{fpga_cp_dp.png}\hfill
+  \includegraphics[height=3.2cm]{fpga_fsm.png}\hfill
+  \includegraphics[height=3.2cm]{scope_frame_A.jpg}
+  \\[0.3em]
+  {\scriptsize top-level control path + datapath \quad\textbullet\quad control-path FSM \quad\textbullet\quad the frame for `A' on the scope}
+\end{frame}
+
+% ======================================================================
+\begin{frame}{Data logging to SPI flash}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      Every 100\,ms sample is stored in a W25Q32 NOR flash over SPI:
+      \begin{itemize}\footnotesize
+        \item Records \key{buffered in a 256-byte RAM page}, then written a page at a time (respecting NOR erase/program rules).
+        \item 8-byte record: magic, sequence, ADC, state, \key{XOR-CRC}, sentinel.
+        \item \texttt{READOUT} dumps the log as CSV; every record verified \texttt{crc\_ok}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \centering
+      \includegraphics[width=0.58\linewidth]{terminal_flash_dump.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ======================================================================
+\begin{frame}{It works end to end}
+  \centering
+  \begin{columns}[c]
+    \begin{column}{0.33\textwidth}
+      \centering \includegraphics[width=\linewidth]{terminal_fpga_commands.png}\\
+      {\scriptsize FPGA keys drive the state machine}
+    \end{column}
+    \begin{column}{0.33\textwidth}
+      \centering \includegraphics[width=\linewidth]{modelsim_char_A.png}\\
+      {\scriptsize UART frame in simulation}
+    \end{column}
+    \begin{column}{0.33\textwidth}
+      \centering \includegraphics[width=\linewidth]{scope_bit_period.jpg}\\
+      {\scriptsize Bit period measured: 8.8\,$\mu$s $\approx$ 115.2\,kBaud}
+    \end{column}
+  \end{columns}
+  \vfill
+  {\footnotesize Sensing, PWM control, FPGA + terminal commands, and flash logging all verified together.}
+\end{frame}
+
+% ======================================================================
+\begin{frame}{What this project demonstrates}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \key{Skills}
+      \begin{itemize}
+        \item Bare-metal \key{embedded C}, STM32 at register level.
+        \item \key{VHDL} RTL design + simulation.
+        \item \key{I\textsuperscript{2}C / SPI / UART}, timers, PWM, DMA-free ISRs.
+        \item Datasheet-driven \key{error/noise analysis}.
+        \item Board-level \key{hardware debugging}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \key{Engineering judgement}
+      \begin{itemize}
+        \item Chose a design I could fully reason about.
+        \item Quantified where accuracy really comes from.
+        \item Traced a thermal fault to a wiring/first-principles cause.
+      \end{itemize}
+      \vspace{0.8em}
+      {\footnotesize Code, report, and slides:}\\
+      {{\footnotesize \url{https://github.com/Erfan-TT/register-level-light-controlled-fan}}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ======================================================================
+\begin{frame}[plain]
+  \vfill
+  \centering
+  {\usebeamerfont{title} Thank you}\\[0.5em]
+  {\footnotesize Erfan Taheri \textbullet{} Register-Level Light-Controlled Fan}
+  \vfill
+\end{frame}
+
+\end{document}
