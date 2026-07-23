@@ -45,9 +45,6 @@ An automatic light-controlled DC fan with data logging, built **entirely at regi
 
 The 32 MHz system clock comes from the internal MSI oscillator **disciplined by a 32.768 kHz LSE crystal** (MSI-PLL mode), giving crystal-grade accuracy without a fast external crystal.
 
-<p align="center">
-  <img src="docs/images/schematic.png" alt="System schematic" width="620">
-</p>
 
 ## How it works
 
