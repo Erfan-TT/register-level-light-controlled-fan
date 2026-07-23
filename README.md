@@ -1,10 +1,11 @@
 # Light-Controlled Fan — Register-Level STM32L4 + FPGA
 
-![MCU](https://img.shields.io/badge/MCU-STM32L412-blue)
-![FPGA](https://img.shields.io/badge/FPGA-Cyclone%20IV%20EP4CE6-orange)
-![Firmware](https://img.shields.io/badge/firmware-C%20(bare--metal%2C%20register--level)-green)
-![HDL](https://img.shields.io/badge/HDL-VHDL-purple)
-![License](https://img.shields.io/badge/license-MIT-lightgrey)
+[![MCU](https://img.shields.io/badge/MCU-STM32L412-blue)](https://www.st.com/en/microcontrollers-microprocessors/stm32l412kb.html)
+[![FPGA](https://img.shields.io/badge/FPGA-Cyclone%20IV%20EP4CE6-orange)](https://www.intel.com/content/www/us/en/products/details/fpga/cyclone/iv.html)
+[![Firmware](https://img.shields.io/badge/firmware-C%20(bare--metal%2C%20register--level)-green)](Application)
+[![HDL](https://img.shields.io/badge/HDL-VHDL-purple)](fpga)
+[![Report](https://img.shields.io/badge/docs-report%20PDF-informational)](docs/Project_Report.pdf)
+[![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 An automatic light-controlled DC fan with data logging, built **entirely at register level** — no HAL. A photoresistor is digitized by an external 16-bit ADC, the reading drives a PWM motor stage through an H-bridge, every sample is logged to external flash, and an FPGA plus a PC terminal act as command interfaces. Every STM32 peripheral (clock, GPIO, USART, SPI, I²C, timers) is configured directly through its registers using only CMSIS device definitions.
 
@@ -94,29 +95,34 @@ The photoresistor forms a divider with a **100 kΩ** fixed resistor into ADS1115
 ## Repository structure
 
 ```
-Application/          register-level firmware (my code)
-  Board/              board_gpio, board_pins
-  My_devices/         ADS1115, flash_log (W25Q32)
-  My_drivers/         clock, gpio, uart, i2c, spi, timers, timebase, driver_status
+Application/               register-level firmware (my code)
+  Board/                   board_gpio, board_pins
+  My_devices/              ADS1115, flash_log (W25Q32)
+  My_drivers/              clock, gpio, uart, i2c, spi, timers, timebase, driver_status
   main.c, stm32l4xx_it.c, system_stm32l4xx.c
-Core/                 CubeMX-generated headers / stubs
-Drivers/CMSIS/        minimal CMSIS device + core headers (vendor)
-MDK-ARM/              Keil uVision project + startup_stm32l412xx.s
-fpga/                 VHDL UART transmitter (control path + datapath)
-docs/                 report, slides, images
-*.ioc                 STM32CubeMX project
+Core/                      CubeMX-generated headers / stubs
+Drivers/CMSIS/             minimal CMSIS device + core headers (vendor)
+MDK-ARM/                   Keil uVision project + startup_stm32l412xx.s
+  light_controlled_fan.uvprojx
+fpga/                      VHDL UART transmitter (control path + datapath)
+docs/                      report + overview slides (PDF/TeX) + images
+light_controlled_fan.ioc   STM32CubeMX project
 ```
 
 ## Building & flashing
 
-- **STM32:** open the `.uvprojx` in `MDK-ARM/` with Keil MDK-ARM (µVision) and build; flash over ST-Link. The firmware uses only CMSIS device headers (bundled under `Drivers/CMSIS/`), no HAL. Target: STM32L412, 32 MHz, 1 flash wait state.
+```bash
+git clone https://github.com/Erfan-TT/register-level-light-controlled-fan.git
+```
+
+- **STM32:** open `MDK-ARM/light_controlled_fan.uvprojx` in Keil MDK-ARM (µVision) and build; flash over ST-Link. The firmware uses only CMSIS device headers (bundled under `Drivers/CMSIS/`), no HAL. Target: STM32L412, 32 MHz, 1 flash wait state.
 - **FPGA:** synthesize the VHDL in `fpga/` with Quartus for the Cyclone IV **EP4CE6E22C8**; pin assignment (clock PIN_23, keys PIN_88–91, reset PIN_25, TX PIN_142) follows the RZ301 board pin table.
 - **Terminal:** any serial terminal at **115200 8N1** on the USART2 port.
 
 ## Results & documentation
 
-- 📄 **Project report** — `docs/Project_Report.pdf` — full design, register tables, and the ADS1115 error/noise analysis.
-- 🖥️ **Slides** — [`docs/Project_Slides.pdf`](docs/Project_Slides.pdf) — peripheral + noise-analysis review deck.
+- 📄 **Project report** — [`docs/Project_Report.pdf`](docs/Project_Report.pdf) — full design, register tables, and the ADS1115 error/noise analysis.
+- 🖥️ **Slides** — [`docs/Project_Slides.pdf`](docs/Project_Slides.pdf) — a concise project-overview deck.
 - Oscilloscope, terminal, and flash-dump captures in [`docs/images/`](docs/images).
 
 **Engineering highlights:**
