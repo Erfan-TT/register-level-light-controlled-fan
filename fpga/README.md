@@ -2,9 +2,24 @@
 
 The user-interface side of the project: four push-buttons on a Cyclone IV FPGA, each mapped to a command that is serialised as a single **UART frame** and sent to the STM32 over one wire. Designed at RTL as a classic **control path + datapath**, and verified in ModelSim and on a scope.
 
+## Architecture
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="../docs/images/fpga_cp_dp.png" alt="Top-level CP/DP" width="100%"><br>
+      <sub><b>Top level</b> — the CP drives 7 control signals into the DP and reads back 3 status flags.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="../docs/images/fpga_fsm.png" alt="Control-path FSM" width="100%"><br>
+      <sub><b>Control path</b> — 4-state Moore FSM; outputs shown under each state.</sub>
+    </td>
+  </tr>
+</table>
+
 <p align="center">
-  <img src="../docs/images/fpga_cp_dp.png" alt="Top-level CP/DP" height="200">
-  <img src="../docs/images/fpga_fsm.png" alt="Control-path FSM" height="200">
+  <img src="../docs/images/fpga_datapath.png" alt="Datapath" width="100%"><br>
+  <sub><b>Datapath</b> — debounced keys pick an ASCII byte through the priority encoder and mux; <code>protocol</code> frames it and the shift register serialises it onto <code>tx</code>. Two counters provide the bit-period tick (<code>CNT_EQ</code>) and the bit index (<code>Index_EQ</code>).</sub>
 </p>
 
 ## Module hierarchy
@@ -57,6 +72,31 @@ CLKS_PER_BIT = 50 000 000 / 115 200 = 434   →   115 207 baud  (+0.006 %)
 ```
 
 well within a UART receiver's tolerance. The frame-index counter counts the 11 bits.
+
+## Verification
+
+<p align="center">
+  <img src="../docs/images/modelsim_char_A.png" alt="ModelSim waveform for 'A'" width="80%"><br>
+  <sub><b>ModelSim</b> — a KEY1 press produces one 11-bit frame for <code>'A'</code> on <code>tx</code>.</sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="../docs/images/scope_frame_A.jpg" alt="UART frame for 'A' on the scope" width="100%"><br>
+      <sub><b>Frame on hardware</b> — <code>'A'</code> (0x41): start, <code>1000 0010</code>, parity 0, stop (20 µs/div).</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="../docs/images/scope_bit_period.jpg" alt="Bit period measured with cursors" width="100%"><br>
+      <sub><b>Bit period</b> — ≈ 8.8 µs by cursor (8.68 µs expected at 115200 baud).</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="../docs/images/terminal_fpga_commands.png" alt="STM32 terminal receiving FPGA commands" width="300"><br>
+  <sub><b>End to end</b> — the STM32 decodes each key press as IDLE / ON / OFF / READOUT.</sub>
+</p>
 
 ## Pin assignment (RZ301 board, Cyclone IV `EP4CE6E22C8`)
 
